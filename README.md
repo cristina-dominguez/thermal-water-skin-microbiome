@@ -40,7 +40,9 @@ thermal-water-skin-microbiome/
 │   │   └── README.md
 │   │
 │   └── 02_taxonomic_diversity_and_differential_abundance/
+│       ├── 01_phyloseq_generation.R
 │       ├── 02_taxonomic_analysis.R
+│       ├── 03_relative_abundance_comparison.R
 │       └── README.md
 │
 ├── 02_functional_analysis/
