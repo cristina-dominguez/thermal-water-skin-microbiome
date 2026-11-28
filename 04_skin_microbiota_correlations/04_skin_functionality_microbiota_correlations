@@ -1,1 +1,752 @@
 
+############################################################
+# SKIN MICROBIOTA – SKIN FUNCTIONALITY CORRELATION ANALYSIS
+############################################################
+
+# This script evaluates the associations between selected
+# bacterial taxa and skin physiological parameters using
+# Spearman's rank correlation.
+#
+# Separate phyloseq objects containing skin functionality
+# metadata are used for the face and forearm.
+#
+# The analysis is restricted to the Control group, as in
+# the original analysis.
+#
+# Taxonomic levels included:
+# - Phylum
+# - Genus
+# - Species
+
+
+# ==========================================================
+# 1. CONFIGURATION
+# ==========================================================
+
+library(phyloseq)
+library(microbiome)
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(ggplot2)
+
+# Select anatomical site: "forearm" or "face"
+
+site <- "forearm"
+
+# Input file
+# Adapt the path and extension if necessary.
+
+if (site == "forearm") {
+  input_file <- "physeq_antebrazo_funcionalidad.rds"
+  excluded_samples <- c("61605AA", "61605DA")
+  
+} else if (site == "face") {
+  input_file <- "physeq_cara_funcionalidad.rds"
+  excluded_samples <- c("61634CA", "61634DC")
+  
+} else {
+  stop("Invalid site. Select 'forearm' or 'face'.")
+}
+
+# Output directory
+
+output_dir <- paste0("skin_functionality_correlation_", site)
+
+dir.create(
+  output_dir,
+  showWarnings = FALSE,
+  recursive = TRUE
+)
+
+
+# ==========================================================
+# 2. LOAD PHYLOSEQ OBJECT
+# ==========================================================
+
+physeq_table <- readRDS(input_file)
+
+# Check phyloseq object
+
+stopifnot(inherits(physeq_table, "phyloseq"))
+
+cat("\nLoaded phyloseq object:", input_file, "\n")
+cat("Initial number of samples:", nsamples(physeq_table), "\n")
+
+
+# ==========================================================
+# 3. REMOVE EXCLUDED SAMPLES
+# ==========================================================
+
+samples_to_remove <- sample_names(physeq_table)[
+  vapply(
+    sample_names(physeq_table),
+    function(x) any(startsWith(x, excluded_samples)),
+    logical(1)
+  )
+]
+
+cat("\nSamples excluded:\n")
+print(samples_to_remove)
+
+if (length(samples_to_remove) > 0) {
+  physeq_table <- prune_samples(
+    !sample_names(physeq_table) %in% samples_to_remove,
+    physeq_table
+  )
+}
+
+cat("Number of samples after exclusion:", nsamples(physeq_table), "\n")
+
+
+# ==========================================================
+# 4. EXTRACT AND PREPARE METADATA
+# ==========================================================
+
+meta <- as(
+  sample_data(physeq_table),
+  "data.frame"
+)
+
+meta$SampleID <- rownames(meta)
+
+# Extract participant ID from the initial digits of SampleID
+
+meta$Persona <- str_extract(
+  meta$SampleID,
+  "^[0-9]+"
+)
+
+meta$Persona <- factor(meta$Persona)
+
+# Check required metadata variables
+
+required_variables <- c(
+  "GRUPO",
+  "AGUAS",
+  "Persona",
+  "TEWL",
+  "Hidratacion",
+  "R0",
+  "R2",
+  "R7",
+  "L",
+  "a",
+  "b",
+  "Eritema",
+  "Melanina"
+)
+
+missing_variables <- setdiff(
+  required_variables,
+  colnames(meta)
+)
+
+if (length(missing_variables) > 0) {
+  stop(
+    paste(
+      "Missing metadata variables:",
+      paste(missing_variables, collapse = ", ")
+    )
+  )
+}
+
+# Convert skin functionality variables to numeric
+
+vars_piel <- c(
+  "TEWL",
+  "Hidratacion",
+  "R0",
+  "R2",
+  "R7",
+  "L",
+  "a",
+  "b",
+  "Eritema",
+  "Melanina"
+)
+
+meta[vars_piel] <- lapply(
+  meta[vars_piel],
+  function(x) {
+    x <- as.character(x)
+    x[x == "-"] <- NA
+    as.numeric(x)
+  }
+)
+
+meta$GRUPO <- factor(meta$GRUPO)
+meta$AGUAS <- factor(
+  meta$AGUAS,
+  levels = c("Antes", "Después")
+)
+
+# Update phyloseq metadata
+
+sample_data(physeq_table) <- sample_data(meta)
+
+# Check sample alignment
+
+stopifnot(
+  all(
+    sample_names(physeq_table) ==
+      rownames(as(sample_data(physeq_table), "data.frame"))
+  )
+)
+
+cat("\nSampling time distribution:\n")
+print(table(meta$AGUAS, useNA = "ifany"))
+
+cat("\nGroup distribution:\n")
+print(table(meta$GRUPO, useNA = "ifany"))
+
+
+# ==========================================================
+# 5. SELECT CONTROL GROUP
+# ==========================================================
+
+meta_control <- meta[
+  meta$GRUPO == "Control" &
+    !is.na(meta$GRUPO),
+  ,
+  drop = FALSE
+]
+
+physeq_control_raw <- prune_samples(
+  rownames(meta_control),
+  physeq_table
+)
+
+# Align metadata with phyloseq samples
+
+meta_control <- meta_control[
+  sample_names(physeq_control_raw),
+  ,
+  drop = FALSE
+]
+
+sample_data(physeq_control_raw) <- sample_data(meta_control)
+
+stopifnot(
+  all(
+    sample_names(physeq_control_raw) ==
+      rownames(as(sample_data(physeq_control_raw), "data.frame"))
+  )
+)
+
+cat("\nNumber of Control samples:", nsamples(physeq_control_raw), "\n")
+cat("Number of participants:", length(unique(meta_control$Persona)), "\n")
+
+
+# ==========================================================
+# 6. DEFINE TAXA AND SKIN PARAMETERS
+# ==========================================================
+
+# Taxa selected for correlation analysis
+
+taxones_phylum <- c(
+  "Firmicutes",
+  "Actinobacteriota",
+  "Proteobacteria"
+)
+
+taxones_genus <- c(
+  "Cutibacterium",
+  "Staphylococcus"
+)
+
+taxones_species <- c(
+  "Staphylococcus_epidermidis",
+  "Staphylococcus_hominis",
+  "Cutibacterium_acnes"
+)
+
+# Skin functionality parameters
+
+vars_piel <- c(
+  "TEWL",
+  "Hidratacion",
+  "R0",
+  "R2",
+  "R7",
+  "L",
+  "a",
+  "b",
+  "Eritema",
+  "Melanina"
+)
+
+
+# ==========================================================
+# 7. FUNCTION TO CALCULATE SPEARMAN CORRELATIONS
+# ==========================================================
+
+correlacion_taxones <- function(
+    ps,
+    rango,
+    taxones,
+    columna_taxonomia,
+    vars_piel
+) {
+
+  cat("\n----------------------------------------\n")
+  cat("Taxonomic level:", rango, "\n")
+  cat("----------------------------------------\n")
+
+  # 1. Aggregate taxa at the selected taxonomic level
+
+  ps_rank <- tax_glom(
+    ps,
+    taxrank = rango,
+    NArm = TRUE
+  )
+
+  # 2. Apply CLR transformation to all taxa at this level
+
+  ps_clr <- microbiome::transform(
+    ps_rank,
+    "clr"
+  )
+
+  # 3. Extract taxonomic information
+
+  tax_df <- as.data.frame(
+    tax_table(ps_rank)
+  )
+
+  tax_df$OTU <- rownames(tax_df)
+
+  # 4. Identify selected taxa
+
+  tax_df_selected <- tax_df %>%
+    filter(.data[[columna_taxonomia]] %in% taxones)
+
+  taxones_encontrados <- unique(
+    tax_df_selected[[columna_taxonomia]]
+  )
+
+  cat(
+    "Taxa identified:",
+    paste(taxones_encontrados, collapse = ", "),
+    "\n"
+  )
+
+  taxones_faltantes <- setdiff(
+    taxones,
+    taxones_encontrados
+  )
+
+  if (length(taxones_faltantes) > 0) {
+    warning(
+      paste(
+        "The following taxa were not found:",
+        paste(taxones_faltantes, collapse = ", ")
+      )
+    )
+  }
+
+  if (nrow(tax_df_selected) == 0) {
+    return(data.frame())
+  }
+
+  # 5. Extract CLR abundance table
+
+  otu_clr <- as.data.frame(
+    otu_table(ps_clr)
+  )
+
+  # Ensure samples are in rows and taxa in columns
+
+  if (taxa_are_rows(ps_clr)) {
+    otu_clr <- as.data.frame(t(otu_clr))
+  }
+
+  # 6. Retain only the selected taxa
+
+  selected_otus <- tax_df_selected$OTU
+
+  otu_clr <- otu_clr[
+    ,
+    intersect(selected_otus, colnames(otu_clr)),
+    drop = FALSE
+  ]
+
+  tax_info <- tax_df_selected[
+    match(colnames(otu_clr), tax_df_selected$OTU),
+    ,
+    drop = FALSE
+  ]
+
+  # 7. Extract and align metadata
+
+  meta <- as(
+    sample_data(ps_clr),
+    "data.frame"
+  )
+
+  meta <- meta[
+    rownames(otu_clr),
+    ,
+    drop = FALSE
+  ]
+
+  stopifnot(
+    all(rownames(otu_clr) == rownames(meta))
+  )
+
+  # 8. Calculate Spearman correlations
+
+  resultados <- list()
+
+  for (otu in colnames(otu_clr)) {
+
+    for (var in vars_piel) {
+
+      datos <- data.frame(
+        Abundance_CLR = as.numeric(otu_clr[[otu]]),
+        Skin_parameter = as.numeric(meta[[var]])
+      )
+
+      # Remove missing and non-finite observations
+
+      datos <- datos[
+        complete.cases(datos) &
+          is.finite(datos$Abundance_CLR) &
+          is.finite(datos$Skin_parameter),
+        ,
+        drop = FALSE
+      ]
+
+      # Check sample size and variability
+
+      if (
+        nrow(datos) >= 3 &&
+          length(unique(datos$Abundance_CLR)) > 1 &&
+          length(unique(datos$Skin_parameter)) > 1
+      ) {
+
+        test <- cor.test(
+          datos$Abundance_CLR,
+          datos$Skin_parameter,
+          method = "spearman",
+          exact = FALSE
+        )
+
+        taxon_nombre <- tax_info[
+          match(otu, tax_info$OTU),
+          columna_taxonomia
+        ]
+
+        resultados[[length(resultados) + 1]] <- data.frame(
+          Rank = rango,
+          Taxon = as.character(taxon_nombre),
+          Variable = var,
+          N = nrow(datos),
+          Rho = as.numeric(test$estimate),
+          p_value = test$p.value
+        )
+      }
+    }
+  }
+
+  if (length(resultados) == 0) {
+    return(data.frame())
+  }
+
+  bind_rows(resultados)
+}
+
+
+# ==========================================================
+# 8. RUN CORRELATION ANALYSES
+# ==========================================================
+
+# Phylum
+
+cor_phylum <- correlacion_taxones(
+  ps = physeq_control_raw,
+  rango = "Phylum",
+  taxones = taxones_phylum,
+  columna_taxonomia = "Phylum",
+  vars_piel = vars_piel
+)
+
+# Genus
+
+cor_genus <- correlacion_taxones(
+  ps = physeq_control_raw,
+  rango = "Genus",
+  taxones = taxones_genus,
+  columna_taxonomia = "Genus",
+  vars_piel = vars_piel
+)
+
+# Species
+
+cor_species <- correlacion_taxones(
+  ps = physeq_control_raw,
+  rango = "Species",
+  taxones = taxones_species,
+  columna_taxonomia = "Species",
+  vars_piel = vars_piel
+)
+
+
+# ==========================================================
+# 9. COMBINE AND ADJUST P-VALUES
+# ==========================================================
+
+cor_results <- bind_rows(
+  cor_phylum,
+  cor_genus,
+  cor_species
+)
+
+if (nrow(cor_results) == 0) {
+  stop("No valid correlations could be calculated.")
+}
+
+# False discovery rate correction
+
+cor_results$p_adj <- p.adjust(
+  cor_results$p_value,
+  method = "fdr"
+)
+
+# Add significance labels based on adjusted p-values
+
+cor_results <- cor_results %>%
+  mutate(
+    Significance = case_when(
+      p_adj < 0.001 ~ "***",
+      p_adj < 0.01 ~ "**",
+      p_adj < 0.05 ~ "*",
+      TRUE ~ ""
+    )
+  ) %>%
+  arrange(p_adj)
+
+# Identify significant correlations
+
+significant_cor <- cor_results %>%
+  filter(p_adj < 0.05)
+
+cat("\nAll correlation results:\n")
+print(cor_results)
+
+cat("\nSignificant correlations after FDR correction:\n")
+print(significant_cor)
+
+
+# ==========================================================
+# 10. SAVE RESULTS
+# ==========================================================
+
+write.csv(
+  cor_results,
+  file = file.path(
+    output_dir,
+    "skin_functionality_microbiota_correlations.csv"
+  ),
+  row.names = FALSE
+)
+
+write.csv(
+  significant_cor,
+  file = file.path(
+    output_dir,
+    "significant_skin_functionality_microbiota_correlations.csv"
+  ),
+  row.names = FALSE
+)
+
+
+# ==========================================================
+# 11. CORRELATION HEATMAP
+# ==========================================================
+
+# Preserve the order of taxonomic levels
+
+cor_results$Rank <- factor(
+  cor_results$Rank,
+  levels = c("Phylum", "Genus", "Species")
+)
+
+p_heatmap <- ggplot(
+  cor_results,
+  aes(
+    x = Variable,
+    y = Taxon,
+    fill = Rho
+  )
+) +
+
+  geom_tile(color = "white") +
+
+  geom_text(
+    aes(label = Significance),
+    color = "black",
+    size = 5,
+    fontface = "bold"
+  ) +
+
+  scale_fill_gradient2(
+    low = "blue",
+    mid = "white",
+    high = "red",
+    midpoint = 0,
+    limits = c(-1, 1)
+  ) +
+
+  facet_grid(
+    Rank ~ .,
+    scales = "free_y",
+    space = "free_y"
+  ) +
+
+  theme_classic(base_size = 13) +
+
+  labs(
+    title = "Skin microbiota and skin functionality",
+    subtitle = paste(
+      "Spearman correlation -",
+      site
+    ),
+    x = NULL,
+    y = NULL,
+    fill = "Spearman rho"
+  ) +
+
+  theme(
+    axis.text.x = element_text(
+      angle = 45,
+      hjust = 1
+    ),
+    axis.text.y = element_text(size = 10),
+    plot.title = element_text(
+      hjust = 0.5,
+      face = "bold"
+    ),
+    plot.subtitle = element_text(
+      hjust = 0.5,
+      color = "grey40"
+    ),
+    legend.position = "right"
+  )
+
+print(p_heatmap)
+
+ggsave(
+  filename = file.path(
+    output_dir,
+    "skin_functionality_microbiota_correlation_heatmap.pdf"
+  ),
+  plot = p_heatmap,
+  width = 10,
+  height = 8
+)
+
+
+# ==========================================================
+# 12. HEATMAP OF SIGNIFICANT CORRELATIONS
+# ==========================================================
+
+if (nrow(significant_cor) > 0) {
+
+  significant_cor$Rank <- factor(
+    significant_cor$Rank,
+    levels = c("Phylum", "Genus", "Species")
+  )
+
+  p_significant <- ggplot(
+    significant_cor,
+    aes(
+      x = Variable,
+      y = Taxon,
+      fill = Rho
+    )
+  ) +
+
+    geom_tile(color = "white") +
+
+    geom_text(
+      aes(label = Significance),
+      color = "black",
+      size = 5,
+      fontface = "bold"
+    ) +
+
+    scale_fill_gradient2(
+      low = "blue",
+      mid = "white",
+      high = "red",
+      midpoint = 0,
+      limits = c(-1, 1)
+    ) +
+
+    facet_grid(
+      Rank ~ .,
+      scales = "free_y",
+      space = "free_y"
+    ) +
+
+    theme_classic(base_size = 13) +
+
+    labs(
+      title = "Significant microbiota–skin functionality correlations",
+      subtitle = paste("FDR-adjusted p-value < 0.05 -", site),
+      x = NULL,
+      y = NULL,
+      fill = "Spearman rho"
+    ) +
+
+    theme(
+      axis.text.x = element_text(
+        angle = 45,
+        hjust = 1
+      ),
+      axis.text.y = element_text(size = 10),
+      plot.title = element_text(
+        hjust = 0.5,
+        face = "bold"
+      ),
+      legend.position = "right"
+    )
+
+  print(p_significant)
+
+  ggsave(
+    filename = file.path(
+      output_dir,
+      "significant_skin_functionality_microbiota_correlations.pdf"
+    ),
+    plot = p_significant,
+    width = 10,
+    height = 8
+  )
+
+} else {
+
+  message(
+    "No significant correlations were identified after FDR correction."
+  )
+}
+
+
+# ==========================================================
+# 13. EXPORT SUMMARY
+# ==========================================================
+
+cat(
+  "\nAnalysis completed.\n",
+  "Anatomical site: ", site, "\n",
+  "Number of samples: ", nsamples(physeq_control_raw), "\n",
+  "Number of participants: ",
+  length(unique(meta_control$Persona)), "\n",
+  "Number of correlations: ", nrow(cor_results), "\n",
+  "Number of significant correlations after FDR: ",
+  nrow(significant_cor), "\n",
+  "Results saved in: ", output_dir, "\n",
+  sep = ""
+)
+
