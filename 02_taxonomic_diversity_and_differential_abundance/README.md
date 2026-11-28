@@ -2,105 +2,70 @@
 
 ## Overview
 
-This folder contains the R script used for the taxonomic analysis of skin microbiota samples from two anatomical sites: face and forearm.
+This folder contains the R scripts used for the taxonomic analysis of skin microbiota samples from two anatomical sites: face and forearm.
 
-The script performs alpha and beta diversity analyses and identifies the most abundant bacterial taxa in the samples. It is designed to be used independently for each anatomical site by loading the corresponding phyloseq object.
+The scripts are designed to investigate changes in bacterial community composition following balneotherapy and include phyloseq object generation, microbial diversity analysis, taxonomic composition characterization and comparisons of relative abundance between sampling time points.
+
+All analyses can be performed independently for face and forearm samples.
+
+## Scripts
+
+### 1. `01_phyloseq_generation.R`
+
+This script generates a phyloseq object from the taxonomic classification and ASV abundance table obtained from the sequencing pipeline.
+
+It combines the feature table, taxonomic assignments and sample metadata into a single phyloseq object, which is subsequently used as the input for downstream taxonomic analyses.
+
+### 2. `02_taxonomic_analysis.R`
+
+This script performs the main taxonomic and microbial diversity analyses, including:
+
+- **Taxonomic filtering and data preparation:** removal of specific samples and low-abundance ASVs, followed by relative abundance transformation.
+- **Alpha diversity:** calculation of Observed, Chao1, Shannon and Simpson indices. Differences between sampling time points are evaluated using paired Wilcoxon signed-rank tests.
+- **Beta diversity:** CLR transformation, calculation of Aitchison distances, NMDS ordination and paired dbRDA analysis, accounting for inter-individual variability.
+- **Most abundant taxa:** identification and visualization of the ten most abundant bacterial taxa based on their mean relative abundance.
+
+### 3. `03_relative_abundance_comparison.R`
+
+This script allows the comparison of the relative abundance of a selected bacterial taxon between sampling time points (before and after balneotherapy).
+
+The workflow includes:
+
+1. Extraction of the relative abundance of the selected taxon from the phyloseq object.
+2. Paired Wilcoxon signed-rank test to assess differences between sampling time points.
+3. Calculation of mean relative abundance and standard deviation for each time point.
+4. Generation of a bar plot displaying mean relative abundance, standard deviation and the corresponding p-value.
+
+No multiple-testing correction is applied when only one bacterial taxon is selected for comparison.
+
+The taxon of interest can be modified according to the research question.
 
 ## Input files
 
-Before running the script, the following files must be available:
+The following input files are required:
 
-1. A previously generated phyloseq object (`.rds`) containing the ASV abundance table and taxonomic assignments.
-2. Sample metadata included in the phyloseq object, including sampling time point (`AGUAS`) and participant identification information.
+1. **QIIME 2 output files:** ASV abundance table (`table.qza`) and taxonomic assignments (`taxonomy.qza`).
+2. **Sample metadata:** metadata file containing the relevant sample information and sampling time points.
+3. **Phyloseq object (`.rds`):** generated using `01_phyloseq_generation.R` and subsequently used in the downstream analyses.
 
-The phyloseq objects are generated using the script available in the same folder structure or in the corresponding phyloseq generation section.
+## Configuration and anatomical sites
 
-## Script configuration
+The scripts can be used independently for face and forearm samples.
 
-### Anatomical site selection
+The corresponding input files and anatomical site must be selected or specified in each script. Specific sample exclusions are also implemented in the taxonomic analysis script.
 
-The script can be used for both anatomical sites. The anatomical site must be specified at the beginning of the script:
+## Taxonomic resolution
 
-- `site <- "face"` for facial samples.
-- `site <- "forearm"` for forearm samples.
+Taxonomic analyses can be adjusted to different taxonomic levels, depending on the research objective and the taxonomic information available in the dataset.
 
-The corresponding phyloseq object must also be loaded.
-
-### Sample exclusion
-
-Specific samples are excluded from the analysis due to previously identified technical issues:
-
-- **Forearm:** 61605AA and 61605DA.
-- **Face:** 61634CA and 61634DC.
-
-The exclusion is automatically selected according to the anatomical site specified in the script.
-
-### Taxonomic filtering and data preparation
-
-The following filtering steps are performed:
-
-1. Removal of ASVs without an assigned species-level taxonomic classification (`Species = "NA NA"`).
-2. Removal of low-abundance ASVs using `MicEco::ps_prune()`, retaining ASVs with at least 3 reads in at least 2 samples.
-3. Transformation of absolute read counts into relative abundances for subsequent taxonomic composition analysis.
-4. Removal of taxa with zero total abundance across all samples.
-
-The filtered phyloseq object retains the original read counts, while a separate object contains relative abundance values.
-
-## Analyses performed
-
-### 1. Alpha diversity
-
-Alpha diversity is assessed using four indices:
-
-- Observed ASVs
-- Chao1
-- Shannon
-- Simpson
-
-Observed and Chao1 richness estimators are calculated after rarefaction, whereas Shannon and Simpson indices are calculated using non-rarefied data.
-
-Differences between sampling time points (before and after balneotherapy) are assessed using paired Wilcoxon signed-rank tests.
-
-### 2. Beta diversity
-
-Beta diversity is evaluated using the following workflow:
-
-1. Centred log-ratio (CLR) transformation of the ASV abundance table.
-2. Calculation of Euclidean distances on CLR-transformed data (Aitchison distances).
-3. Non-metric multidimensional scaling (NMDS) for visualization of microbial community structure.
-4. Distance-based redundancy analysis (dbRDA), conditioning on participant identity, to assess differences between sampling time points while accounting for inter-individual variability.
-
-Statistical significance is evaluated using 999 permutations restricted within participants.
-
-### 3. Most abundant taxa
-
-The ten most abundant bacterial species are identified based on their mean relative abundance across all samples.
-
-Relative abundances are subsequently summarized by sampling time point and visualized using 100% stacked bar plots.
-
-Taxonomic aggregation is performed at the species level. This can be modified to genus level if required.
-
-## Output files
-
-The script generates the following outputs:
-
-| File | Description |
-|---|---|
-| `physeq_[site]_filtered.rds` | Filtered phyloseq object containing original read counts |
-| `physeq_[site]_relative_abundance.rds` | Phyloseq object containing relative abundance values |
-| `alpha_diversity_indices.txt` | Alpha diversity indices for each sample |
-| `alpha_diversity_statistics.txt` | Paired statistical comparisons of alpha diversity |
-| `alpha_diversity.pdf` | Alpha diversity visualization |
-| `beta_diversity_NMDS.pdf` | NMDS ordination based on Aitchison distances |
-| `beta_diversity_statistics.txt` | Paired dbRDA statistical results |
-| `top10_species.txt` | List of the ten most abundant species |
-| `top10_most_abundant_species.pdf` | Relative abundance composition of the ten most abundant species |
+For example, taxonomic aggregation and relative abundance comparisons can be performed at the phylum, class, order, family, genus or species level by modifying the corresponding taxonomic rank and filtering variables in the scripts.
 
 ## Required R packages
 
-The following R packages are required:
+The analyses require the following R packages:
 
 - `phyloseq`
+- `qiime2R`
 - `microbiome`
 - `MicEco`
 - `vegan`
@@ -110,13 +75,18 @@ The following R packages are required:
 - `ggplot2`
 - `ggpubr`
 
-Make sure all required packages are installed before running the script.
+Make sure all required packages and their dependencies are installed before running the scripts.
+
+## Output files
+
+The scripts generate intermediate phyloseq objects, diversity indices, statistical results and graphical representations of microbial community composition.
+
+All output files are saved in the working directory specified by the user.
 
 ## Notes
 
-- The script must be executed separately for face and forearm samples.
-- Sample metadata must be correctly assigned and sample identifiers must match the corresponding abundance table.
-- Both baseline and post-balneotherapy samples must be retained for paired analyses.
-- Relative abundance plots represent the composition of the ten selected species, normalized within this subset, rather than their contribution to the entire bacterial community.
-- Differential abundance analysis between sampling time points is performed separately using the dedicated differential abundance analysis script.
-
+- All analyses are performed separately for face and forearm samples.
+- Sample identifiers must be consistent across the ASV abundance table and metadata.
+- Both baseline and post-balneotherapy samples must be retained for paired statistical analyses.
+- Relative abundance comparisons are performed on the selected taxon and should be interpreted in the context of the compositional nature of microbiome data.
+- Differential abundance analyses involving multiple taxa are addressed separately and are not included in these scripts.
