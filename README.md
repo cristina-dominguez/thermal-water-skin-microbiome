@@ -20,7 +20,7 @@ The repository provides the computational workflows used for sequence preprocess
 - **Sampling time points:** Before (baseline) and after (post-intervention) the intervention.
 - **Sampling sites:** Facial skin and forearm skin.
 - **Main analytical approaches:** 16S rRNA gene sequencing, taxonomic profiling, microbial diversity analysis, PICRUSt2 functional prediction, and statistical association analyses.
-
+  
 ## Repository structure
 
 ```text
