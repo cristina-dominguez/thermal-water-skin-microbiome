@@ -29,36 +29,35 @@ thermal-water-skin-microbiome/
 ├── README.md
 ├── LICENSE
 │
-├── 01_taxonomic_analysis/
-│    └── 01_preprocessing_and_taxonomic_assignment/
-│       ├── face/
-│       │   ├── 01_face_preprocessing.sh
-│       │   └── 02_face_taxonomic_assigment.sh 
-│       ├── forearm/
-│       │   ├── 01_forearm_preprocessing.sh
-│       │   └── 02_face_taxonomic_assigment.sh
-│       └── README.md
+├── 01_preprocessing_and_taxonomic_assignment/
+│    ├── face/
+│    │   ├── 01_face_preprocessing.sh
+│    │   └── 02_face_taxonomic_assigment.sh 
+│    ├── forearm/
+│    │   ├── 01_forearm_preprocessing.sh
+│    │   └── 02_face_taxonomic_assigment.sh
+│    └── README.md
 │   
 ├── 02_taxonomic_diversity_and_differential_abundance/
-│       ├── 01_phyloseq_generation.R
-│       ├── 02_taxonomic_analysis.R
-│       ├── 03_relative_abundance_comparison.R
-│       └── README.md
+│    ├── 01_phyloseq_generation.R
+│    ├── 02_taxonomic_analysis.R
+│    ├── 03_relative_abundance_comparison.R
+│    └── README.md
 │
 ├── 03_functional_analysis/
 │   ├── 01_picrust2_prediction/
 │   │   ├── face/
-│   │   │   └── 03_face_picrust2_prediction.sh
+│   │   │   └── 01_face_picrust2_prediction.sh
 │   │   ├── forearm/
-│   │   │   └── 03_forearm_picrust2_prediction.sh
+│   │   │   └── 01_forearm_picrust2_prediction.sh
 │   │   └── README.md
 │   │
 │   └── 02_metabolic_pathway_analysis/
-│       ├── 04_metabolic_pathway_analysis.R
+│       ├── 01_metabolic_pathway_analysis.R
 │       └── README.md
 │
-├── 04_skin_microbiota_correlations/
-    ├── 05_skin_microbiota_correlations.R
+└── 04_skin_microbiota_correlations/
+    ├── 01_skin_microbiota_correlations.R
     └── README.md
 ```
 
