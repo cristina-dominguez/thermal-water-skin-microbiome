@@ -46,10 +46,8 @@ thermal-water-skin-microbiome/
 │
 ├── 03_functional_analysis/
 │   ├── 01_picrust2_prediction/
-│   │   ├── face/
-│   │   │   └── 01_face_picrust2_prediction.sh
-│   │   ├── forearm/
-│   │   │   └── 01_forearm_picrust2_prediction.sh
+│   │   ├── 01_picrust2_forearm.sh
+│   │   ├── 02_picrust2_face.sh
 │   │   └── README.md
 │   │
 │   └── 02_metabolic_pathway_analysis/
