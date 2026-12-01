@@ -55,7 +55,7 @@ thermal-water-skin-microbiome/
 │       └── README.md
 │
 └── 04_skin_microbiota_correlations/
-    ├── 01_skin_microbiota_correlations.R
+    ├── 01_skin_functionality_microbiota_correlations.R
     └── README.md
 ```
 
