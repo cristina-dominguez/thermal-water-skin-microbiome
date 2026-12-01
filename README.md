@@ -70,8 +70,10 @@ Raw sequencing reads were processed using a command-line bioinformatic workflow 
 The workflow includes sequence quality control, filtering, and taxonomic classification using Kraken2 and Bracken against the SILVA 138.1 reference database.
 
 **Scripts:**
-- `01_face_preprocessing_taxonomic_assignment.sh`
-- `01_forearm_preprocessing_taxonomic_assignment.sh`
+- `01_face_preprocessing.sh`
+- `02_face_taxonomic_assignment.sh`
+- `01_forearm_preprocessing.sh`
+- `02_forearm_taxonomic_assignment.sh`
 
 ### 2. Taxonomic diversity and differential abundance analysis
 
@@ -85,8 +87,9 @@ The analyses include:
 - Differential taxonomic abundance analysis.
 
 **Script:**
-- `02_taxonomic_analysis.R`
-
+- `01_phyloseq_generation.R`
+- `02_phyloseq_generation.R`
+- `03_phyloseq_generation.R`
 ### 3. Functional prediction using PICRUSt2
 
 The functional potential of the skin microbiota was inferred using PICRUSt2. Separate Bash scripts are provided for facial and forearm samples.
@@ -94,8 +97,8 @@ The functional potential of the skin microbiota was inferred using PICRUSt2. Sep
 The workflow includes functional prediction and the estimation of MetaCyc metabolic pathway abundances.
 
 **Scripts:**
-- `03_face_picrust2_prediction.sh`
-- `03_forearm_picrust2_prediction.sh`
+- `01_picrust2_forearm.sh`
+- `02_picrust2_face.sh`
 
 ### 4. Predicted metabolic pathway analysis
 
@@ -110,7 +113,7 @@ The analyses include:
 - Data visualization.
 
 **Script:**
-- `04_metabolic_pathway_analysis.R`
+- `01_metabolic_pathway_analysis.sh`
 
 ### 5. Skin microbiota–physiology association analysis
 
@@ -119,7 +122,7 @@ Associations between selected microbial taxa and skin physiological parameters w
 The analyses integrate taxonomic abundance data with skin biophysical measurements obtained before and after the intervention.
 
 **Script:**
-- `05_skin_microbiota_correlations.R`
+- `01_skin_functionality_microbiota_correlations.R`
 
 ## Software and dependencies
 
